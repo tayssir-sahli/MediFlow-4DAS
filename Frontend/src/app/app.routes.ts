@@ -12,5 +12,10 @@ export const routes: Routes = [
     title: 'Dossier médical — MediFlow',
     loadComponent: () => import('./pages/dossier/dossier').then(m => m.Dossier),
   },
+  {
+    path: 'notifications',
+    title: 'Notifications — MediFlow',
+    loadComponent: () => import('./pages/notifications/notifications').then(m => m.Notifications),
+  },
   { path: '**', redirectTo: '' },
 ];

@@ -1,0 +1,23 @@
+.notification {
+  border: 1px solid #e9ecef;
+  border-left: 4px solid transparent;
+  background: #fff;
+
+  &.non-lue {
+    border-left-color: #75b239;
+    background: #f8f9fa;
+  }
+}
+
+.etat-connexion {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: #adb5bd;
+
+  &.connecte {
+    background: #28a745;
+  }
+}

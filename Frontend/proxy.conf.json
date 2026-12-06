@@ -3,6 +3,22 @@
     "target": "http://localhost:8083",
     "secure": false,
     "changeOrigin": true,
-    "pathRewrite": { "^/api": "" }
+    "pathRewrite": {
+      "^/api": ""
+    }
+  },
+  "/api/notifications": {
+    "target": "http://localhost:8086",
+    "secure": false,
+    "changeOrigin": true,
+    "pathRewrite": {
+      "^/api": ""
+    }
+  },
+  "/ws": {
+    "target": "http://localhost:8086",
+    "secure": false,
+    "ws": true,
+    "changeOrigin": true
   }
 }

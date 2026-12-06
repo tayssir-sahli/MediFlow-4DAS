@@ -1,0 +1,67 @@
+<div class="bg-light py-3">
+  <div class="container">
+    <div class="row">
+      <div class="col-md-12 mb-0">
+        <a routerLink="/">Accueil</a> <span class="mx-2 mb-0">/</span>
+        <strong class="text-black">Notifications</strong>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="site-section">
+  <div class="container">
+
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-4">
+      <h2 class="h3 mb-2 text-black">
+        Mes notifications
+        @if (nonLues()) {
+          <span class="badge badge-primary ml-2">{{ nonLues() }} non lue(s)</span>
+        }
+      </h2>
+      <div class="mb-2">
+        <small class="mr-3" [class.text-success]="tempsReel.connecte()" [class.text-muted]="!tempsReel.connecte()">
+          <span class="etat-connexion" [class.connecte]="tempsReel.connecte()"></span>
+          {{ tempsReel.connecte() ? 'Temps réel actif' : 'Temps réel en attente' }}
+        </small>
+        <button type="button" class="btn btn-sm btn-outline-primary"
+                [disabled]="!nonLues()" (click)="toutMarquerCommeLu()">
+          Tout marquer comme lu
+        </button>
+      </div>
+    </div>
+
+    @if (erreur(); as message) {
+      <div class="alert alert-danger">{{ message }}</div>
+    }
+
+    @if (chargement()) {
+      <p>Chargement des notifications…</p>
+    } @else if (notifications().length) {
+      <ul class="list-unstyled mb-0">
+        @for (n of notifications(); track n.id) {
+          <li class="notification p-3 mb-3 rounded" [class.non-lue]="!n.lue">
+            <div class="d-flex justify-content-between align-items-start">
+              <div>
+                <span [class]="'badge mr-2 ' + classeType[n.type]">{{ libelleType[n.type] }}</span>
+                <strong class="text-black">{{ n.titre }}</strong>
+                <p class="mb-1 mt-2">{{ n.message }}</p>
+                <small class="text-muted">{{ n.dateEnvoi | date: 'dd/MM/yyyy HH:mm' }}</small>
+              </div>
+              <div class="text-nowrap ml-3">
+                @if (!n.lue) {
+                  <button type="button" class="btn btn-sm btn-link" (click)="marquerCommeLue(n)">Marquer comme lue</button>
+                }
+                <button type="button" class="btn btn-sm btn-link text-danger" aria-label="Supprimer la notification"
+                        (click)="supprimer(n)">Supprimer</button>
+              </div>
+            </div>
+          </li>
+        }
+      </ul>
+    } @else if (!erreur()) {
+      <p>Aucune notification pour le moment.</p>
+    }
+
+  </div>
+</div>
