@@ -1,5 +1,7 @@
 package com.mediflow.dossier.service;
 
+import com.mediflow.dossier.client.utilisateur.UtilisateurAdapter;
+import com.mediflow.dossier.client.utilisateur.dto.UtilisateurDto;
 import com.mediflow.dossier.dto.request.AllergieRequest;
 import com.mediflow.dossier.dto.request.CreerDossierRequest;
 import com.mediflow.dossier.dto.request.DocumentRequest;
@@ -7,7 +9,10 @@ import com.mediflow.dossier.dto.response.AllergieResponse;
 import com.mediflow.dossier.dto.response.DocumentResponse;
 import com.mediflow.dossier.dto.response.DossierResponse;
 import com.mediflow.dossier.exception.ConflictException;
+import com.mediflow.dossier.exception.PatientInvalideException;
 import com.mediflow.dossier.exception.ResourceNotFoundException;
+import com.mediflow.dossier.exception.ServiceIndisponibleException;
+import com.mediflow.dossier.exception.UtilisateurIntrouvableException;
 import com.mediflow.dossier.mapper.DossierMapper;
 import com.mediflow.dossier.mapper.DossierMapperImpl;
 import com.mediflow.dossier.model.Allergie;
@@ -31,6 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -39,30 +45,39 @@ class DossierServiceImplTest {
     @Mock
     private DossierRepository repository;
 
+    @Mock
+    private UtilisateurAdapter utilisateurAdapter;
+
     private final DossierMapper mapper = new DossierMapperImpl();
 
     private DossierServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new DossierServiceImpl(repository, mapper);
+        service = new DossierServiceImpl(repository, mapper, utilisateurAdapter);
     }
 
-    // ---------- Dossier ----------
+    private static UtilisateurDto utilisateur(Long id, String role, boolean actif) {
+        return new UtilisateurDto(id, "user" + id, "Nom", "Prenom", role, actif);
+    }
+
+    // ---------- Création du dossier ----------
 
     @Test
-    void creerDossier_refuseUnDoublon() {
+    void creerDossier_refuseUnDoublonSansInterrogerLeServiceUtilisateurs() {
         when(repository.existsByPatientId(12L)).thenReturn(true);
 
         assertThrows(ConflictException.class,
                 () -> service.creerDossier(new CreerDossierRequest(12L, "O+")));
 
+        verifyNoInteractions(utilisateurAdapter);
         verify(repository, never()).save(any());
     }
 
     @Test
-    void creerDossier_enregistreEtRenvoieLeDossier() {
+    void creerDossier_enregistreQuandLePatientEstValide() {
         when(repository.existsByPatientId(12L)).thenReturn(false);
+        when(utilisateurAdapter.getUtilisateur(12L)).thenReturn(utilisateur(12L, "PATIENT", true));
         when(repository.save(any(DossierMedical.class))).thenAnswer(i -> i.getArgument(0));
 
         DossierResponse response = service.creerDossier(new CreerDossierRequest(12L, "O+"));
@@ -71,6 +86,55 @@ class DossierServiceImplTest {
         assertEquals("O+", response.groupeSanguin());
         assertTrue(response.allergies().isEmpty());
     }
+
+    @Test
+    void creerDossier_refuseUnPatientInexistant() {
+        when(repository.existsByPatientId(999L)).thenReturn(false);
+        when(utilisateurAdapter.getUtilisateur(999L))
+                .thenThrow(new UtilisateurIntrouvableException("Utilisateur introuvable"));
+
+        assertThrows(PatientInvalideException.class,
+                () -> service.creerDossier(new CreerDossierRequest(999L, "O+")));
+
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void creerDossier_refuseUnUtilisateurQuiNEstPasPatient() {
+        when(repository.existsByPatientId(5L)).thenReturn(false);
+        when(utilisateurAdapter.getUtilisateur(5L)).thenReturn(utilisateur(5L, "MEDECIN", true));
+
+        assertThrows(PatientInvalideException.class,
+                () -> service.creerDossier(new CreerDossierRequest(5L, "A+")));
+
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void creerDossier_refuseUnCompteDesactive() {
+        when(repository.existsByPatientId(7L)).thenReturn(false);
+        when(utilisateurAdapter.getUtilisateur(7L)).thenReturn(utilisateur(7L, "PATIENT", false));
+
+        assertThrows(PatientInvalideException.class,
+                () -> service.creerDossier(new CreerDossierRequest(7L, "B-")));
+
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void creerDossier_laisseRemonterLIndisponibiliteDuServiceUtilisateurs() {
+        when(repository.existsByPatientId(12L)).thenReturn(false);
+        when(utilisateurAdapter.getUtilisateur(12L))
+                .thenThrow(new ServiceIndisponibleException("Le service Utilisateurs est indisponible",
+                        new RuntimeException("panne")));
+
+        assertThrows(ServiceIndisponibleException.class,
+                () -> service.creerDossier(new CreerDossierRequest(12L, "O+")));
+
+        verify(repository, never()).save(any());
+    }
+
+    // ---------- Lecture et suppression ----------
 
     @Test
     void getDossier_leveUneExceptionSiDossierAbsent() {

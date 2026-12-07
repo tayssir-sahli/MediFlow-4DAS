@@ -13,7 +13,9 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
-
+import com.mediflow.dossier.exception.AppelRefuseException;
+import com.mediflow.dossier.exception.PatientInvalideException;
+import com.mediflow.dossier.exception.ServiceIndisponibleException;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -48,7 +50,48 @@ class DossierControllerTest {
     }
 
     // ---------- POST /dossiers ----------
+    @Test
+    void creerDossier_renvoie400SiLePatientEstInvalide() throws Exception {
+        when(service.creerDossier(any(CreerDossierRequest.class)))
+                .thenThrow(new PatientInvalideException("Aucun patient avec l'identifiant 999"));
 
+        mockMvc.perform(post("/dossiers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            { "patientId": 999, "groupeSanguin": "O+" }
+                            """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("Aucun patient")));
+    }
+
+    @Test
+    void creerDossier_renvoie503SiLeServiceUtilisateursEstIndisponible() throws Exception {
+        when(service.creerDossier(any(CreerDossierRequest.class)))
+                .thenThrow(new ServiceIndisponibleException("Le service Utilisateurs est indisponible",
+                        new RuntimeException("panne")));
+
+        mockMvc.perform(post("/dossiers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            { "patientId": 12, "groupeSanguin": "O+" }
+                            """))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.status").value(503));
+    }
+
+    @Test
+    void creerDossier_renvoie401SiLeJetonEstRefuse() throws Exception {
+        when(service.creerDossier(any(CreerDossierRequest.class)))
+                .thenThrow(new AppelRefuseException(401, "Appel refusé"));
+
+        mockMvc.perform(post("/dossiers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            { "patientId": 12, "groupeSanguin": "O+" }
+                            """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Jeton absent ou invalide"));
+    }
     @Test
     void creerDossier_renvoie201AvecLeHeaderLocation() throws Exception {
         when(service.creerDossier(any(CreerDossierRequest.class))).thenReturn(dossierExemple());

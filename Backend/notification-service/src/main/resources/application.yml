@@ -1,0 +1,44 @@
+server:
+  port: 8087
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka
+  instance:
+    prefer-ip-address: true
+spring:
+  application:
+    name: notification-service
+  data:
+    mongodb:
+      uri: mongodb://localhost:27017/notification_db
+      auto-index-creation: true
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: notification-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+  # Serveur SMTP de test (MailHog : http://localhost:8025 pour voir les emails reçus)
+  mail:
+    host: localhost
+    port: 1025
+
+mediflow:
+  mail:
+    # Mettre à true quand un serveur SMTP (MailHog, Mailtrap...) est lancé
+    enabled: false
+    from: notifications@mediflow.tn
+  rappels:
+    # Tous les jours à 18h : rappel des rendez-vous du lendemain
+    cron: "0 0 18 * * *"
+  websocket:
+    allowed-origins: http://localhost:4200
+
+#springdoc:
+#  swagger-ui:
+#    path: /swagger-ui.html
+#    operations-sorter: method
+#  api-docs:
+#    path: /v3/api-docs

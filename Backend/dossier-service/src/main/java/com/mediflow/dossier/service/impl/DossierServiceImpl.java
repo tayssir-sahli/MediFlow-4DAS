@@ -24,6 +24,10 @@ import com.mediflow.dossier.service.DossierService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import com.mediflow.dossier.client.utilisateur.UtilisateurAdapter;
+import com.mediflow.dossier.client.utilisateur.dto.UtilisateurDto;
+import com.mediflow.dossier.exception.PatientInvalideException;
+import com.mediflow.dossier.exception.UtilisateurIntrouvableException;
 
 import java.time.LocalDateTime;
 import java.util.Comparator;
@@ -37,6 +41,7 @@ public class DossierServiceImpl implements DossierService {
 
     private final DossierRepository repository;
     private final DossierMapper mapper;
+    private final UtilisateurAdapter utilisateurAdapter;
 
     // ---------- Dossier ----------
 
@@ -45,10 +50,13 @@ public class DossierServiceImpl implements DossierService {
         if (repository.existsByPatientId(request.patientId())) {
             throw new ConflictException("Un dossier existe déjà pour le patient " + request.patientId());
         }
+        verifierPatient(request.patientId());
+
         DossierMedical dossier = repository.save(mapper.toEntity(request));
         log.info("Dossier {} créé pour le patient {}", dossier.getId(), dossier.getPatientId());
         return mapper.toResponse(dossier);
     }
+
 
     @Override
     public DossierResponse getDossier(Long patientId) {
@@ -178,5 +186,22 @@ public class DossierServiceImpl implements DossierService {
 
     private String nouvelId() {
         return UUID.randomUUID().toString();
+    }
+
+    /** Vérifie auprès du service Utilisateurs que le patient existe, a le rôle PATIENT et est actif. */
+    private void verifierPatient(Long patientId) {
+        UtilisateurDto utilisateur;
+        try {
+            utilisateur = utilisateurAdapter.getUtilisateur(patientId);
+        } catch (UtilisateurIntrouvableException e) {
+            throw new PatientInvalideException("Aucun patient avec l'identifiant " + patientId);
+        }
+
+        if (!"PATIENT".equals(utilisateur.role())) {
+            throw new PatientInvalideException("L'utilisateur " + patientId + " n'est pas un patient");
+        }
+        if (!utilisateur.actif()) {
+            throw new PatientInvalideException("Le compte du patient " + patientId + " est désactivé");
+        }
     }
 }

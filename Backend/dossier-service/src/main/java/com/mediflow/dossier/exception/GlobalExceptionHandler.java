@@ -83,4 +83,24 @@ public class GlobalExceptionHandler {
                 message, request.getRequestURI(), details);
         return ResponseEntity.status(status).body(body);
     }
+
+    @ExceptionHandler(PatientInvalideException.class)
+    public ResponseEntity<ApiError> handlePatientInvalide(PatientInvalideException ex, HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, ex.getMessage(), request, List.of());
+    }
+
+    @ExceptionHandler(ServiceIndisponibleException.class)
+    public ResponseEntity<ApiError> handleServiceIndisponible(ServiceIndisponibleException ex,
+                                                              HttpServletRequest request) {
+        return build(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), request, List.of());
+    }
+
+    @ExceptionHandler(AppelRefuseException.class)
+    public ResponseEntity<ApiError> handleAppelRefuse(AppelRefuseException ex, HttpServletRequest request) {
+        return switch (ex.getStatut()) {
+            case 401 -> build(HttpStatus.UNAUTHORIZED, "Jeton absent ou invalide", request, List.of());
+            case 403 -> build(HttpStatus.FORBIDDEN, "Accès interdit", request, List.of());
+            default -> build(HttpStatus.BAD_GATEWAY, "Réponse inattendue du service Utilisateurs", request, List.of());
+        };
+    }
 }
