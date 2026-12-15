@@ -1,6 +1,9 @@
 package com.mediflow.notification.service;
 
+import com.mediflow.notification.client.utilisateur.UtilisateurAdapter;
+import com.mediflow.notification.client.utilisateur.dto.UtilisateurDto;
 import com.mediflow.notification.dto.request.DestinataireRequest;
+import com.mediflow.notification.exception.ServiceIndisponibleException;
 import com.mediflow.notification.dto.response.DestinataireResponse;
 import com.mediflow.notification.exception.ResourceNotFoundException;
 import com.mediflow.notification.mapper.GestionMapper;
@@ -31,13 +34,16 @@ class DestinataireServiceImplTest {
     @Mock
     private DestinataireRepository repository;
 
+    @Mock
+    private UtilisateurAdapter utilisateurAdapter;
+
     private final GestionMapper mapper = new GestionMapperImpl();
 
     private DestinataireServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new DestinataireServiceImpl(repository, mapper);
+        service = new DestinataireServiceImpl(repository, mapper, utilisateurAdapter);
     }
 
     @Test
@@ -68,5 +74,28 @@ class DestinataireServiceImplTest {
 
         assertThrows(ResourceNotFoundException.class, () -> service.supprimer(99L));
         verify(repository, never()).delete(any());
+    }
+
+    @Test
+    void synchroniser_copieLesDonneesDuServiceUtilisateurs() {
+        when(utilisateurAdapter.getUtilisateur(12L)).thenReturn(
+                new UtilisateurDto(12L, "sami", "patient12@mediflow.tn", "Ben Ali", "Sami", "PATIENT", true));
+        when(repository.save(any(Destinataire.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        DestinataireResponse resultat = service.synchroniser(12L);
+
+        assertEquals(12L, resultat.userId());
+        assertEquals("patient12@mediflow.tn", resultat.email());
+        assertEquals("Sami Ben Ali", resultat.nom());
+        assertEquals(Role.PATIENT, resultat.role());
+    }
+
+    @Test
+    void synchroniser_serviceIndisponible_neModifieRien() {
+        when(utilisateurAdapter.getUtilisateur(12L))
+                .thenThrow(new ServiceIndisponibleException("Le service Utilisateurs est indisponible", null));
+
+        assertThrows(ServiceIndisponibleException.class, () -> service.synchroniser(12L));
+        verify(repository, never()).save(any());
     }
 }

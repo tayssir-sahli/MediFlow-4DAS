@@ -12,7 +12,8 @@ import org.springframework.data.mongodb.core.mapping.Document;
 
 /**
  * Copie locale des informations utiles pour joindre un utilisateur (email, rôle).
- * Alimentée par l'événement user.registered : le service n'interroge jamais Utilisateurs.
+ * Alimentée par l'événement user.registered (asynchrone), ou à la demande par un appel
+ * OpenFeign au service Utilisateurs (POST /destinataires/{userId}/synchroniser).
  */
 @Document(collection = "destinataires")
 @Getter

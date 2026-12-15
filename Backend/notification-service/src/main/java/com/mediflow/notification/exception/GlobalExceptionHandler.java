@@ -23,6 +23,22 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.NOT_FOUND, ex.getMessage(), request, List.of());
     }
 
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ApiError> handleIllegalArgument(IllegalArgumentException ex, HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, ex.getMessage(), request, List.of());
+    }
+
+    @ExceptionHandler(ServiceIndisponibleException.class)
+    public ResponseEntity<ApiError> handleIndisponible(ServiceIndisponibleException ex, HttpServletRequest request) {
+        return build(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), request, List.of());
+    }
+
+    @ExceptionHandler(AppelRefuseException.class)
+    public ResponseEntity<ApiError> handleAppelRefuse(AppelRefuseException ex, HttpServletRequest request) {
+        HttpStatus status = HttpStatus.resolve(ex.getStatut());
+        return build(status != null ? status : HttpStatus.BAD_GATEWAY, ex.getMessage(), request, List.of());
+    }
+
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<ApiError> handleMissingParameter(MissingServletRequestParameterException ex,
                                                            HttpServletRequest request) {
