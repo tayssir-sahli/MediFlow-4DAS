@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
-@RequestMapping("/notifications")
+@RequestMapping("/notifications_service/notifications")
 @RequiredArgsConstructor
 @Tag(name = "Notifications & Dashboard",
         description = "Notifications des utilisateurs et statistiques des tableaux de bord. Les nouvelles "

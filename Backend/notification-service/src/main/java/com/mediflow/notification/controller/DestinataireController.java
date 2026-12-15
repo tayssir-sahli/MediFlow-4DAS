@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
-@RequestMapping("/destinataires")
+@RequestMapping("/notifications_service/destinataires")
 @RequiredArgsConstructor
 @Tag(name = "Destinataires",
         description = "Copie locale de l'email, du nom et du rôle des utilisateurs, remplie par l'événement "

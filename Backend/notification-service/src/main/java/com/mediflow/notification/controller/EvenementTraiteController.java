@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
-@RequestMapping("/evenements-traites")
+@RequestMapping("/notifications_service/evenements-traites")
 @RequiredArgsConstructor
 @Tag(name = "Événements traités",
         description = "Journal des événements Kafka déjà traités : un événement reçu deux fois n'est traité qu'une fois.")

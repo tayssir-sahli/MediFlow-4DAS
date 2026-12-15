@@ -1,5 +1,5 @@
 server:
-  port: 8086
+  port: 8087
 eureka:
   client:
     service-url:
@@ -36,9 +36,9 @@ mediflow:
   websocket:
     allowed-origins: http://localhost:4200
 
-springdoc:
-  swagger-ui:
-    path: /swagger-ui.html
-    operations-sorter: method
-  api-docs:
-    path: /v3/api-docs
+#springdoc:
+#  swagger-ui:
+#    path: /swagger-ui.html
+#    operations-sorter: method
+#  api-docs:
+#    path: /v3/api-docs

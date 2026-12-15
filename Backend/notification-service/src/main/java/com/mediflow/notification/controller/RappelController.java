@@ -27,7 +27,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 @RestController
-@RequestMapping("/rappels")
+@RequestMapping("/notifications_service/rappels")
 @RequiredArgsConstructor
 @Tag(name = "Rappels de rendez-vous",
         description = "Rappels créés à la réception de rdv.cree, supprimés à rdv.annule, "

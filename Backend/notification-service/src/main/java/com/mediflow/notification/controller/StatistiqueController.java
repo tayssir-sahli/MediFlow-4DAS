@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
-@RequestMapping("/statistiques")
+@RequestMapping("/notifications_service/statistiques")
 @RequiredArgsConstructor
 @Tag(name = "Statistiques",
         description = "Tous les compteurs des tableaux de bord (global, par médecin...), incrémentés à chaque événement.")
