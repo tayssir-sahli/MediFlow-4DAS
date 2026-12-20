@@ -1,5 +1,6 @@
 package com.mediflow.rendezvous.controller;
 
+import com.mediflow.rendezvous.dto.TerminerConsultationRequest;
 import com.mediflow.rendezvous.dto.request.AnnulationRequest;
 import com.mediflow.rendezvous.dto.request.RendezVousRequest;
 import com.mediflow.rendezvous.dto.response.RendezVousResponse;
@@ -18,7 +19,7 @@ import java.util.List;
  * Via Gateway : /api/rendez-vous/**
  */
 @RestController
-@RequestMapping("/rendez-vous/rendez-vous")
+@RequestMapping("/rendez-vous")
 @Tag(name = "Rendez-Vous", description = "Réservation, annulation et suivi des rendez-vous")
 public class RendezVousController {
 
@@ -48,10 +49,19 @@ public class RendezVousController {
         return service.confirmerRendezVous(rendezVousId);
     }
 
-    @Operation(summary = "Marquer un rendez-vous comme terminé (MEDECIN)")
+ /*   @Operation(summary = "Marquer un rendez-vous comme terminé (MEDECIN)")
     @PatchMapping("/{rendezVousId}/terminer")
     public RendezVousResponse terminer(@PathVariable Long rendezVousId) {
         return service.terminerRendezVous(rendezVousId);
+    }*/
+
+    //communication a synchrone avec microserice dossierMedical
+    @Operation(summary = "Marquer un rendez-vous comme terminé (MEDECIN) ",
+    description = "notification envoyé a dossier medical")
+    @PatchMapping("/{id}/terminer")
+    public RendezVousResponse terminer(@PathVariable Long id,
+                                       @Valid @RequestBody TerminerConsultationRequest request) {
+        return service.terminer(id, request);
     }
 
     @Operation(summary = "Détail d'un rendez-vous")
@@ -71,4 +81,7 @@ public class RendezVousController {
     public List<RendezVousResponse> agendaMedecin(@PathVariable Long medecinId) {
         return service.rendezVousMedecin(medecinId);
     }
+
+
+
 }

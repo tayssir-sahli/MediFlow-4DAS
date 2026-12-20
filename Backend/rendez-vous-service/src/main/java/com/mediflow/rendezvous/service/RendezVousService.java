@@ -1,5 +1,6 @@
 package com.mediflow.rendezvous.service;
 
+import com.mediflow.rendezvous.dto.TerminerConsultationRequest;
 import com.mediflow.rendezvous.dto.request.AnnulationRequest;
 import com.mediflow.rendezvous.dto.request.DisponibiliteRequest;
 import com.mediflow.rendezvous.dto.request.RendezVousRequest;
@@ -46,4 +47,6 @@ public interface RendezVousService {
 
     /** Détail d'un rendez-vous. */
     RendezVousResponse obtenirRendezVous(Long rendezVousId);
+
+    public RendezVousResponse terminer(Long rendezVousId, TerminerConsultationRequest request);
 }

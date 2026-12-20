@@ -1,5 +1,6 @@
 package com.mediflow.rendezvous.service.impl;
 
+import com.mediflow.rendezvous.dto.TerminerConsultationRequest;
 import com.mediflow.rendezvous.dto.request.AnnulationRequest;
 import com.mediflow.rendezvous.dto.request.DisponibiliteRequest;
 import com.mediflow.rendezvous.dto.request.RendezVousRequest;
@@ -8,12 +9,15 @@ import com.mediflow.rendezvous.dto.response.RendezVousResponse;
 import com.mediflow.rendezvous.exception.ConflictException;
 import com.mediflow.rendezvous.exception.ResourceNotFoundException;
 import com.mediflow.rendezvous.mapper.RendezVousMapper;
+import com.mediflow.rendezvous.messaging.ConsultationEventPublisher;
+import com.mediflow.rendezvous.messaging.ConsultationTermineeEvent;
 import com.mediflow.rendezvous.model.Disponibilite;
 import com.mediflow.rendezvous.model.RendezVous;
 import com.mediflow.rendezvous.model.enums.StatutRendezVous;
 import com.mediflow.rendezvous.repository.DisponibiliteRepository;
 import com.mediflow.rendezvous.repository.RendezVousRepository;
 import com.mediflow.rendezvous.service.RendezVousService;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -23,6 +27,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class RendezVousServiceImpl implements RendezVousService {
 
     private static final Logger log = LoggerFactory.getLogger(RendezVousServiceImpl.class);
@@ -30,14 +35,9 @@ public class RendezVousServiceImpl implements RendezVousService {
     private final DisponibiliteRepository disponibiliteRepo;
     private final RendezVousRepository rendezVousRepo;
     private final RendezVousMapper mapper;
+    private final ConsultationEventPublisher eventPublisher;
 
-    public RendezVousServiceImpl(DisponibiliteRepository disponibiliteRepo,
-                                 RendezVousRepository rendezVousRepo,
-                                 RendezVousMapper mapper) {
-        this.disponibiliteRepo = disponibiliteRepo;
-        this.rendezVousRepo = rendezVousRepo;
-        this.mapper = mapper;
-    }
+
 
     // =========================================================
     //  DISPONIBILITES
@@ -175,9 +175,33 @@ public class RendezVousServiceImpl implements RendezVousService {
         }
         rv.setStatut(StatutRendezVous.TERMINE);
         log.info("[rendez-vous.termine] id={}", rendezVousId);
+
         return mapper.toRendezVousResponse(rendezVousRepo.save(rv));
     }
 
+    //asynchone avec dossier medical
+
+    @Override
+    @Transactional
+    public RendezVousResponse terminer(Long rendezVousId, TerminerConsultationRequest request) {
+        RendezVous rdv = getRendezVousOuException(rendezVousId);
+        if (rdv.getStatut() == StatutRendezVous.ANNULE) {
+            throw new ConflictException("Un rendez-vous annulé ne peut pas être marqué comme terminé.");
+        }
+        if (rdv.getStatut() == StatutRendezVous.TERMINE) {
+            throw new ConflictException("Ce rendez-vous est déjà terminé.");
+        }
+        rdv.setStatut(StatutRendezVous.TERMINE);
+        log.info("[rendez-vous.termine] id={}", rendezVousId);
+        eventPublisher.publier(new ConsultationTermineeEvent(
+                rdv.getId(),
+                rdv.getPatientId(),        // à adapter aux noms de son entité
+                rdv.getMedecinId(),
+                rdv.getDateHeure(),        // la date et l'heure du rendez-vous
+                request.diagnostic(),
+                request.compteRendu()));
+        return mapper.toRendezVousResponse(rendezVousRepo.save(rdv));
+    }
     @Override
     @Transactional(readOnly = true)
     public List<RendezVousResponse> agendaPatient(Long patientId) {
