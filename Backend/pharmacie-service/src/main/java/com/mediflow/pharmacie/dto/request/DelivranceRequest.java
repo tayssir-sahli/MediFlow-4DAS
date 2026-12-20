@@ -1,18 +1,13 @@
 package com.mediflow.pharmacie.dto.request;
 
-import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 
-import java.util.List;
-
-/**
- * Pour l'instant les lignes sont envoyees dans la requete.
- * Plus tard : elles viendront de l'ordonnance (Feign vers le service Ordonnances, via ordonnanceCode).
- */
+@Schema(description = "Demande de délivrance : les médicaments sont lus dans l'ordonnance")
 public record DelivranceRequest(
-        @NotNull Long pharmacieId,
-        @NotBlank String ordonnanceCode,
-        @NotEmpty @Valid List<LigneDelivranceRequest> lignes) {
+        @Schema(description = "Identifiant de la pharmacie", example = "1") @NotNull Long pharmacieId,
+        @Schema(description = "Code de l'ordonnance (scanné ou saisi)", example = "ORD-001") @NotBlank String ordonnanceCode,
+@Schema(description = "Identifiant du pharmacien (facultatif) : destinataire des alertes de stock faible", example = "30") Long pharmacienId)
+        {
 }

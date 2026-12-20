@@ -1,16 +1,21 @@
 package com.mediflow.pharmacie.service.impl;
 
+import com.mediflow.pharmacie.client.OrdonnanceClient;
+import com.mediflow.pharmacie.client.dto.LigneOrdonnanceDto;
+import com.mediflow.pharmacie.client.dto.OrdonnanceDto;
 import com.mediflow.pharmacie.dto.request.DelivranceRequest;
-import com.mediflow.pharmacie.dto.request.LigneDelivranceRequest;
 import com.mediflow.pharmacie.dto.request.MedicamentRequest;
 import com.mediflow.pharmacie.dto.request.StockUpdateRequest;
 import com.mediflow.pharmacie.dto.response.DelivranceResponse;
 import com.mediflow.pharmacie.dto.response.MedicamentResponse;
 import com.mediflow.pharmacie.dto.response.StockResponse;
+import com.mediflow.pharmacie.event.MedicamentDelivreEvent;
+import com.mediflow.pharmacie.event.StockFaibleEvent;
 import com.mediflow.pharmacie.exception.ConflictException;
 import com.mediflow.pharmacie.exception.ResourceNotFoundException;
 import com.mediflow.pharmacie.mapper.PharmacieMapper;
 import com.mediflow.pharmacie.model.Delivrance;
+import com.mediflow.pharmacie.model.LigneDelivrance;
 import com.mediflow.pharmacie.model.Medicament;
 import com.mediflow.pharmacie.model.Stock;
 import com.mediflow.pharmacie.model.enums.NiveauStock;
@@ -20,9 +25,13 @@ import com.mediflow.pharmacie.repository.StockRepository;
 import com.mediflow.pharmacie.service.PharmacieService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -31,18 +40,27 @@ public class PharmacieServiceImpl implements PharmacieService {
 
     private static final Logger log = LoggerFactory.getLogger(PharmacieServiceImpl.class);
 
+    private static final String STATUT_EMISE = "EMISE";
+    private static final String STATUT_DELIVREE = "DELIVREE";
+
     private final MedicamentRepository medicamentRepository;
     private final StockRepository stockRepository;
     private final DelivranceRepository delivranceRepository;
+    private final OrdonnanceClient ordonnanceClient;
+    private final ApplicationEventPublisher eventPublisher;
     private final PharmacieMapper mapper;
 
     public PharmacieServiceImpl(MedicamentRepository medicamentRepository,
                                 StockRepository stockRepository,
                                 DelivranceRepository delivranceRepository,
+                                OrdonnanceClient ordonnanceClient,
+                                ApplicationEventPublisher eventPublisher,
                                 PharmacieMapper mapper) {
         this.medicamentRepository = medicamentRepository;
         this.stockRepository = stockRepository;
         this.delivranceRepository = delivranceRepository;
+        this.ordonnanceClient = ordonnanceClient;
+        this.eventPublisher = eventPublisher;
         this.mapper = mapper;
     }
 
@@ -90,9 +108,7 @@ public class PharmacieServiceImpl implements PharmacieService {
         }
         Stock saved = stockRepository.save(stock);
         if (saved.niveau() != NiveauStock.NORMAL) {
-            // TODO (iteration 2) : publier l'evenement Kafka stock.faible
-            log.warn("[stock.faible] pharmacie={} medicament={} quantite={}",
-                    pharmacieId, medicament.getNom(), saved.getQuantite());
+            signalerStockFaible(saved, request.pharmacienId());
         }
         return mapper.toStockResponse(saved);
     }
@@ -101,39 +117,96 @@ public class PharmacieServiceImpl implements PharmacieService {
     @Override
     @Transactional
     public DelivranceResponse delivrer(DelivranceRequest request) {
-        // TODO (iteration 2) : Feign vers Ordonnances -> verifier le code, recuperer les lignes,
-        //                      puis mettre a jour le statut de l'ordonnance apres delivrance
         if (delivranceRepository.existsByOrdonnanceCode(request.ordonnanceCode())) {
             throw new ConflictException("Ordonnance deja delivree : " + request.ordonnanceCode());
         }
+
+        // Appel synchrone (Feign) : on a besoin de l'ordonnance pour continuer
+        OrdonnanceDto ordonnance = ordonnanceClient.getByCode(request.ordonnanceCode());
+        verifierDelivrable(ordonnance);
 
         Delivrance delivrance = new Delivrance();
         delivrance.setPharmacieId(request.pharmacieId());
         delivrance.setOrdonnanceCode(request.ordonnanceCode());
         List<String> alertes = new ArrayList<>();
 
-        for (LigneDelivranceRequest ligne : request.lignes()) {
-            Stock stock = stockRepository.findForUpdate(request.pharmacieId(), ligne.medicamentId())
-                    .orElseThrow(() -> new ConflictException("Medicament " + ligne.medicamentId()
+        for (LigneOrdonnanceDto ligne : ordonnance.lignes()) {
+            Long medicamentId = resoudreMedicamentId(ligne);
+            int quantite = ligne.quantite() == null ? 0 : ligne.quantite();
+
+            Stock stock = stockRepository.findForUpdate(request.pharmacieId(), medicamentId)
+                    .orElseThrow(() -> new ConflictException("Medicament " + ligne.medicamentNom()
                             + " absent du stock de la pharmacie " + request.pharmacieId()));
 
-            if (stock.getQuantite() < ligne.quantite()) {
+            if (stock.getQuantite() < quantite) {
                 throw new ConflictException("Stock insuffisant pour " + stock.getMedicament().getNom()
-                        + " (disponible : " + stock.getQuantite() + ", demande : " + ligne.quantite() + ")");
+                        + " (disponible : " + stock.getQuantite() + ", demande : " + quantite + ")");
             }
-            stock.setQuantite(stock.getQuantite() - ligne.quantite());
-            delivrance.getLignes().add(mapper.toLigne(ligne));
+            stock.setQuantite(stock.getQuantite() - quantite);
+            delivrance.getLignes().add(new LigneDelivrance(medicamentId, quantite));
 
             if (stock.niveau() != NiveauStock.NORMAL) {
                 alertes.add(stock.getMedicament().getNom() + " (reste " + stock.getQuantite() + ")");
-                // TODO (iteration 2) : publier stock.faible sur Kafka
-                log.warn("[stock.faible] pharmacie={} medicament={} quantite={}",
-                        request.pharmacieId(), stock.getMedicament().getNom(), stock.getQuantite());
+                signalerStockFaible(stock, request.pharmacienId());
             }
         }
 
         Delivrance saved = delivranceRepository.save(delivrance);
-        // TODO (iteration 2) : publier medicament.delivre sur Kafka
+
+        // Si cet appel echoue, l'exception annule toute la transaction : le stock n'est pas decremente
+        // et aucun evenement Kafka n'est envoye (ils partent apres la validation de la transaction)
+        ordonnanceClient.updateStatut(ordonnance.idOrdonnance(), STATUT_DELIVREE);
+
+        eventPublisher.publishEvent(new MedicamentDelivreEvent(
+                saved.getId(), request.ordonnanceCode(), ordonnance.patientId(), request.pharmacieId()));
+
         return mapper.toDelivranceResponse(saved, alertes);
+    }
+
+    private void signalerStockFaible(Stock stock, Long pharmacienId) {
+        Medicament medicament = stock.getMedicament();
+        String nom = medicament.getNom();
+        if (medicament.getDosage() != null && !medicament.getDosage().isBlank()) {
+            nom = nom + " " + medicament.getDosage();
+        }
+        log.warn("[stock.faible] pharmacie={} medicament={} quantite={}",
+                stock.getPharmacieId(), nom, stock.getQuantite());
+        eventPublisher.publishEvent(new StockFaibleEvent(
+                stock.getId(), stock.getPharmacieId(), pharmacienId, nom,
+                stock.getQuantite(), stock.getSeuilAlerte()));
+    }
+
+    private void verifierDelivrable(OrdonnanceDto ordonnance) {
+        if (STATUT_DELIVREE.equals(ordonnance.statut())) {
+            throw new ConflictException("Cette ordonnance a deja ete delivree");
+        }
+        if (!STATUT_EMISE.equals(ordonnance.statut())) {
+            throw new ConflictException("Ordonnance non delivrable (statut : " + ordonnance.statut() + ")");
+        }
+        if (ordonnance.dateExpiration() != null && ordonnance.dateExpiration().isBefore(LocalDate.now())) {
+            throw new ConflictException("Ordonnance expiree depuis le " + ordonnance.dateExpiration());
+        }
+        if (ordonnance.lignes() == null || ordonnance.lignes().isEmpty()) {
+            throw new ConflictException("Cette ordonnance ne contient aucun medicament");
+        }
+    }
+
+    /** Utilise l'identifiant fourni par l'ordonnance, sinon cherche le medicament par son nom dans le catalogue. */
+    private Long resoudreMedicamentId(LigneOrdonnanceDto ligne) {
+        if (ligne.medicamentId() != null) {
+            return ligne.medicamentId();
+        }
+        return medicamentRepository.findByNomIgnoreCase(ligne.medicamentNom())
+                .map(Medicament::getId)
+                .orElseThrow(() -> new ConflictException(
+                        "Medicament inconnu dans le catalogue : " + ligne.medicamentNom()));
+    }
+
+    @Transactional(readOnly = true)
+    public MedicamentResponse trouverMedicament(Long id) {
+        Medicament medicament = medicamentRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Medicament introuvable : " + id));
+        return mapper.toMedicamentResponse(medicament);
     }
 }

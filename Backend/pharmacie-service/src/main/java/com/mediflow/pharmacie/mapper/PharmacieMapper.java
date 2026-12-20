@@ -1,6 +1,5 @@
 package com.mediflow.pharmacie.mapper;
 
-import com.mediflow.pharmacie.dto.request.LigneDelivranceRequest;
 import com.mediflow.pharmacie.dto.request.MedicamentRequest;
 import com.mediflow.pharmacie.dto.response.DelivranceResponse;
 import com.mediflow.pharmacie.dto.response.LigneDelivranceResponse;
@@ -28,8 +27,6 @@ public interface PharmacieMapper {
     @Mapping(source = "medicament.nom", target = "nom")
     @Mapping(target = "niveau", expression = "java(stock.niveau())")
     StockResponse toStockResponse(Stock stock);
-
-    LigneDelivrance toLigne(LigneDelivranceRequest request);
 
     LigneDelivranceResponse toLigneResponse(LigneDelivrance ligne);
 

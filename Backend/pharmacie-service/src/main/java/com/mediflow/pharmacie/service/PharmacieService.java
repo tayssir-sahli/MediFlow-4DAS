@@ -20,4 +20,5 @@ public interface PharmacieService {
     StockResponse mettreAJourStock(Long pharmacieId, Long medicamentId, StockUpdateRequest request);
 
     DelivranceResponse delivrer(DelivranceRequest request);
+    MedicamentResponse trouverMedicament(Long id);
 }
