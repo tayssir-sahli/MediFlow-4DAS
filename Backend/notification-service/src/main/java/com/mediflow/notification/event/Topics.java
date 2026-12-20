@@ -1,5 +1,7 @@
 package com.mediflow.notification.event;
 
+import java.util.List;
+
 /** Noms des topics Kafka écoutés par le service Notifications. */
 public final class Topics {
 
@@ -12,6 +14,10 @@ public final class Topics {
     public static final String STOCK_FAIBLE = "stock.faible";
     public static final String FACTURE_CREEE = "facture.creee";
     public static final String PAIEMENT_CONFIRME = "paiement.confirme";
+
+    /** Tous les topics, créés au démarrage s'ils n'existent pas encore. */
+    public static final List<String> TOUS = List.of(USER_REGISTERED, RDV_CREE, RDV_ANNULE, CONSULTATION_TERMINEE,
+            ORDONNANCE_EMISE, MEDICAMENT_DELIVRE, STOCK_FAIBLE, FACTURE_CREEE, PAIEMENT_CONFIRME);
 
     private Topics() {
     }

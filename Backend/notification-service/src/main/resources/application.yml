@@ -20,12 +20,63 @@ spring:
       auto-offset-reset: earliest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    # Producteur : publication des événements de démonstration (POST /evenements/{topic})
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        max.block.ms: 5000
+  # Communication synchrone (OpenFeign) vers user-service
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: 2000
+            read-timeout: 3000
+  # Keycloak : validation des jetons JWT (utilisé seulement si mediflow.securite.enabled = true)
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8180/realms/mediflow
   # Serveur SMTP de test (MailHog : http://localhost:8025 pour voir les emails reçus)
   mail:
     host: localhost
     port: 1025
 
+resilience4j:
+  circuitbreaker:
+    instances:
+      utilisateurService:
+        register-health-indicator: true
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        ignore-exceptions:
+          - com.mediflow.notification.exception.ResourceNotFoundException
+          - com.mediflow.notification.exception.AppelRefuseException
+  retry:
+    instances:
+      utilisateurService:
+        max-attempts: 3
+        wait-duration: 300ms
+        retry-exceptions:
+          - feign.FeignException
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,circuitbreakers
+
 mediflow:
+  securite:
+    # Mettre à true quand Keycloak (8180, realm mediflow) est lancé : jeton JWT obligatoire
+    enabled: false
   mail:
     # Mettre à true quand un serveur SMTP (MailHog, Mailtrap...) est lancé
     enabled: false

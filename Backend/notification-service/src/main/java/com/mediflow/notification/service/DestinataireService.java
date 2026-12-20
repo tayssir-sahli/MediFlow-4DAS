@@ -18,6 +18,12 @@ public interface DestinataireService {
     /** Crée le destinataire ou met à jour ses coordonnées. */
     DestinataireResponse enregistrer(Long userId, DestinataireRequest request);
 
+    /**
+     * Récupère l'utilisateur auprès du service Utilisateurs (appel synchrone OpenFeign)
+     * et met à jour la copie locale. Utile si l'événement user.registered a été manqué.
+     */
+    DestinataireResponse synchroniser(Long userId);
+
     /** Lève ResourceNotFoundException si le destinataire n'existe pas. */
     void supprimer(Long userId);
 }

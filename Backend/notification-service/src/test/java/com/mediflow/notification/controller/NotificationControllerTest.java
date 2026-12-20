@@ -9,7 +9,9 @@ import com.mediflow.notification.model.enums.TypeNotification;
 import com.mediflow.notification.model.enums.TypeStatistique;
 import com.mediflow.notification.service.NotificationService;
 import com.mediflow.notification.service.StatistiqueService;
+import com.mediflow.notification.config.SecurityConfig;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Import;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -29,6 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(NotificationController.class)
+@Import(SecurityConfig.class)
 class NotificationControllerTest {
 
     @Autowired
@@ -50,7 +53,7 @@ class NotificationControllerTest {
     void getNotifications_renvoie200AvecLaListe() throws Exception {
         when(notificationService.getNotifications(12L)).thenReturn(List.of(notificationExemple()));
 
-        mockMvc.perform(get("/notifications").param("userId", "12"))
+        mockMvc.perform(get("/notifications_service/notifications").param("userId", "12"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].type").value("ORDONNANCE_EMISE"))
                 .andExpect(jsonPath("$[0].lue").value(false));
@@ -58,7 +61,7 @@ class NotificationControllerTest {
 
     @Test
     void getNotifications_sansUserId_renvoie400() throws Exception {
-        mockMvc.perform(get("/notifications"))
+        mockMvc.perform(get("/notifications_service/notifications"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
 
@@ -69,7 +72,7 @@ class NotificationControllerTest {
     void compterNonLues_renvoieLeCompteur() throws Exception {
         when(notificationService.compterNonLues(12L)).thenReturn(new CompteurResponse(3));
 
-        mockMvc.perform(get("/notifications/non-lues/count").param("userId", "12"))
+        mockMvc.perform(get("/notifications_service/notifications/non-lues/count").param("userId", "12"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nonLues").value(3));
     }
@@ -79,14 +82,14 @@ class NotificationControllerTest {
         when(notificationService.marquerCommeLue("x"))
                 .thenThrow(new ResourceNotFoundException("Notification introuvable : x"));
 
-        mockMvc.perform(patch("/notifications/x/lue"))
+        mockMvc.perform(patch("/notifications_service/notifications/x/lue"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Notification introuvable : x"));
     }
 
     @Test
     void supprimer_renvoie204() throws Exception {
-        mockMvc.perform(delete("/notifications/6745b2c1d4e5f6a7b8c9d0e1"))
+        mockMvc.perform(delete("/notifications_service/notifications/6745b2c1d4e5f6a7b8c9d0e1"))
                 .andExpect(status().isNoContent());
 
         verify(notificationService).supprimer("6745b2c1d4e5f6a7b8c9d0e1");
@@ -97,7 +100,7 @@ class NotificationControllerTest {
         doThrow(new ResourceNotFoundException("Notification introuvable : x"))
                 .when(notificationService).supprimer("x");
 
-        mockMvc.perform(delete("/notifications/x"))
+        mockMvc.perform(delete("/notifications_service/notifications/x"))
                 .andExpect(status().isNotFound());
     }
 
@@ -106,7 +109,7 @@ class NotificationControllerTest {
         when(statistiqueService.getStatistiquesAdmin()).thenReturn(List.of(
                 new StatistiqueResponse(TypeStatistique.ORDONNANCES_EMISES, "2026-11", 42)));
 
-        mockMvc.perform(get("/notifications/stats/admin"))
+        mockMvc.perform(get("/notifications_service/notifications/stats/admin"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].type").value("ORDONNANCES_EMISES"))
                 .andExpect(jsonPath("$[0].valeur").value(42));
