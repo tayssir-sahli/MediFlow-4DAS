@@ -61,5 +61,8 @@ public interface DossierService {
 
     List<DocumentResponse> getDocuments(Long patientId);
 
+
     DocumentResponse ajouterDocument(Long patientId, DocumentRequest request);
+
+    boolean ajouterConsultationDeRendezVous(Long patientId, Long rdvId, ConsultationRequest request);
 }

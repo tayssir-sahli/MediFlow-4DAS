@@ -38,6 +38,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import com.mediflow.dossier.dto.request.ConsultationRequest;
+import com.mediflow.dossier.model.Consultation;
+import java.time.LocalDateTime;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 @ExtendWith(MockitoExtension.class)
 class DossierServiceImplTest {
@@ -205,5 +209,43 @@ class DossierServiceImplTest {
         assertNotNull(response.date());
         assertEquals(TypeDocument.ANALYSE, response.type());
         assertEquals(1, dossier.getDocuments().size());
+    }
+
+
+    @Test
+    void ajouterConsultationDeRendezVous_ajouteEtMemoriseLeRendezVous() {
+        DossierMedical dossier = DossierMedical.builder().patientId(3L).build();
+        when(repository.findByPatientId(3L)).thenReturn(Optional.of(dossier));
+
+        boolean ajoutee = service.ajouterConsultationDeRendezVous(3L, 101L,
+                new ConsultationRequest(LocalDateTime.of(2026, 12, 13, 16, 22), "Gastrite", "Traitement de 7 jours"));
+
+        assertTrue(ajoutee);
+        assertEquals(1, dossier.getConsultations().size());
+        assertEquals(101L, dossier.getConsultations().get(0).getRdvId());
+        assertNotNull(dossier.getConsultations().get(0).getId());
+        verify(repository).save(dossier);
+    }
+
+    @Test
+    void ajouterConsultationDeRendezVous_ignoreUnRendezVousDejaEnregistre() {
+        DossierMedical dossier = DossierMedical.builder().patientId(3L).build();
+        dossier.getConsultations().add(Consultation.builder().id("c1").rdvId(101L).diagnostic("Gastrite").build());
+        when(repository.findByPatientId(3L)).thenReturn(Optional.of(dossier));
+
+        boolean ajoutee = service.ajouterConsultationDeRendezVous(3L, 101L,
+                new ConsultationRequest(LocalDateTime.now(), "Gastrite", null));
+
+        assertFalse(ajoutee);
+        assertEquals(1, dossier.getConsultations().size());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void ajouterConsultationDeRendezVous_leveUneExceptionSiAucunDossier() {
+        when(repository.findByPatientId(999L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> service.ajouterConsultationDeRendezVous(
+                999L, 1L, new ConsultationRequest(LocalDateTime.now(), "Gastrite", null)));
     }
 }

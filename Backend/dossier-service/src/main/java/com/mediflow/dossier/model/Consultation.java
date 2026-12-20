@@ -16,6 +16,10 @@ import java.time.LocalDateTime;
 public class Consultation {
 
     private String id;
+
+
+    /** Rendez-vous à l'origine de la consultation (null pour une saisie manuelle). */
+    private Long rdvId;
     private LocalDateTime date;
     private String diagnostic;
     private String notes;

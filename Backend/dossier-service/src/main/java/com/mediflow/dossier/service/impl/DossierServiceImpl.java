@@ -204,4 +204,22 @@ public class DossierServiceImpl implements DossierService {
             throw new PatientInvalideException("Le compte du patient " + patientId + " est désactivé");
         }
     }
+
+    @Override
+    public boolean ajouterConsultationDeRendezVous(Long patientId, Long rdvId, ConsultationRequest request) {
+        DossierMedical dossier = trouverDossier(patientId);
+
+        boolean dejaEnregistree = dossier.getConsultations().stream()
+                .anyMatch(c -> rdvId.equals(c.getRdvId()));
+        if (dejaEnregistree) {
+            return false;
+        }
+
+        Consultation consultation = mapper.toEntity(request);
+        consultation.setId(nouvelId());
+        consultation.setRdvId(rdvId);
+        dossier.getConsultations().add(consultation);
+        repository.save(dossier);
+        return true;
+    }
 }

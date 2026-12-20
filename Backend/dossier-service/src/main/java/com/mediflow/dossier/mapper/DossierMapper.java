@@ -59,6 +59,7 @@ public interface DossierMapper {
     Antecedent toEntity(AntecedentRequest request);
 
     @Mapping(target = "id", ignore = true)
+    @Mapping(target = "rdvId", ignore = true)
     Consultation toEntity(ConsultationRequest request);
 
     @Mapping(target = "id", ignore = true)
