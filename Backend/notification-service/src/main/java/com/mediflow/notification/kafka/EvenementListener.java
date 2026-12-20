@@ -1,6 +1,7 @@
 package com.mediflow.notification.kafka;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mediflow.notification.event.FactureEvent;
 import com.mediflow.notification.event.MedicamentDelivreEvent;
@@ -50,8 +51,15 @@ public class EvenementListener {
     }
 
     @KafkaListener(topics = Topics.ORDONNANCE_EMISE)
-    public void onOrdonnanceEmise(String json) {
-        lire(json, OrdonnanceEmiseEvent.class, Topics.ORDONNANCE_EMISE).ifPresent(service::traiterOrdonnanceEmise);
+    public void onOrdonnanceEmise(String message) {
+        try {
+            JsonNode racine = objectMapper.readTree(message);
+            JsonNode donnees = racine.has("payload") ? racine.get("payload") : racine;
+            OrdonnanceEmiseEvent event = objectMapper.treeToValue(donnees, OrdonnanceEmiseEvent.class);
+            service.traiterOrdonnanceEmise(event);
+        } catch (JsonProcessingException e) {
+            log.warn("Message ordonnance.emise ignoré : JSON invalide ({})", e.getMessage());
+        }
     }
 
     @KafkaListener(topics = Topics.MEDICAMENT_DELIVRE)

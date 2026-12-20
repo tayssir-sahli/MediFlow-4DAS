@@ -3,6 +3,7 @@ package com.mediflow.notification.service;
 import com.mediflow.notification.dto.response.CompteurResponse;
 import com.mediflow.notification.dto.response.MiseAJourResponse;
 import com.mediflow.notification.dto.response.NotificationResponse;
+import com.mediflow.notification.model.Notification;
 
 import java.util.List;
 

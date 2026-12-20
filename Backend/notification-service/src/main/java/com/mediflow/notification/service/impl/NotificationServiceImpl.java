@@ -7,12 +7,14 @@ import com.mediflow.notification.exception.ResourceNotFoundException;
 import com.mediflow.notification.mapper.NotificationMapper;
 import com.mediflow.notification.model.Notification;
 import com.mediflow.notification.model.enums.Canal;
+import com.mediflow.notification.model.enums.TypeNotification;
 import com.mediflow.notification.repository.NotificationRepository;
 import com.mediflow.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Slf4j
@@ -64,4 +66,6 @@ public class NotificationServiceImpl implements NotificationService {
         return repository.findById(notificationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Notification introuvable : " + notificationId));
     }
+
+
 }
