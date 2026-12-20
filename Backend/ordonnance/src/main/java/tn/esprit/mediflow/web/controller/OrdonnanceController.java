@@ -118,4 +118,15 @@ public class OrdonnanceController {
 
         return ordonnanceService.modifierStatut(id, statut);
     }
+
+    @GetMapping("/code/{code}")
+    @Operation(summary = "Retrouver une ordonnance par son code",
+            description = "Utilisé par le service Pharmacie pour vérifier une ordonnance avant délivrance.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Ordonnance trouvée"),
+            @ApiResponse(responseCode = "404", description = "Aucune ordonnance avec ce code")
+    })
+    public OrdonnanceDTO getByCode(@PathVariable String code) {
+        return ordonnanceService.getByCode(code);
+    }
 }

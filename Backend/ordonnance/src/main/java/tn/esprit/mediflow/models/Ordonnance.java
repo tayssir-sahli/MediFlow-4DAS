@@ -22,6 +22,7 @@ public class Ordonnance {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long idOrdonnance;
 
+
     private String code;
 
     private Long patientId;

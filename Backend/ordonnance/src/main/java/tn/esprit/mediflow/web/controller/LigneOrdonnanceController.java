@@ -7,13 +7,14 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
+import tn.esprit.mediflow.client.MedicamentDTO;
 import tn.esprit.mediflow.service.LigneOrdonnanceService;
 import tn.esprit.mediflow.web.dto.LigneOrdonnanceDTO;
 
 import java.util.List;
 
 @RestController
-@RequestMapping("/lignes-ordonnance")
+@RequestMapping("/ordonnances/lignes-ordonnance")
 @RequiredArgsConstructor
 @Tag(
         name = "Lignes d'ordonnance",
@@ -114,5 +115,22 @@ public class LigneOrdonnanceController {
             @Parameter(description = "Identifiant de la ligne à supprimer", example = "1", required = true)
             @PathVariable Long id) {
         ligneService.supprimer(id);
+    }
+
+
+    @GetMapping("/medicaments")
+    @Operation(
+            summary = "Lister les médicaments disponibles (catalogue Pharmacie)",
+            description = "Interroge le service Pharmacie en temps réel. L'identifiant (id) d'un médicament est à "
+                    + "renseigner dans medicamentId lors de l'ajout d'une ligne ; son nom est rempli automatiquement."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Catalogue récupéré"),
+            @ApiResponse(responseCode = "503", description = "Service Pharmacie indisponible")
+    })
+    public List<MedicamentDTO> getMedicaments(
+            @Parameter(description = "Filtre sur le nom (sans tenir compte des accents)", example = "para")
+            @RequestParam(required = false) String nom) {
+        return ligneService.getMedicamentsDisponibles(nom);
     }
 }

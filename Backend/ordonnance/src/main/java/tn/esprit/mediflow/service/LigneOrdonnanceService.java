@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import org.springframework.web.server.ResponseStatusException;
+import tn.esprit.mediflow.client.MedicamentDTO;
 import tn.esprit.mediflow.models.StatutOrdonnance;
 import tn.esprit.mediflow.web.dto.LigneOrdonnanceDTO;
 
@@ -28,6 +29,8 @@ public class LigneOrdonnanceService {
     private final LigneOrdonnanceRepository ligneRepository;
     private final OrdonnanceRepository ordonnanceRepository;
     private final IMapper mapper;
+    private final AllergieService allergieService;
+    private final MedicamentCatalogueService medicamentCatalogueService;
 
     public List<LigneOrdonnanceDTO> getAll() {
 
@@ -75,6 +78,11 @@ public class LigneOrdonnanceService {
                             + "l'ordonnance doit être au statut BROUILLON"
             );
         }
+        // Médicament choisi dans le catalogue Pharmacie (appel Feign)
+        MedicamentDTO medicament = medicamentCatalogueService.getMedicament(dto.getMedicamentId());
+        dto.setMedicamentNom(medicament.nom());
+
+        allergieService.verifier(ordonnance.getPatientId(), List.of(medicament.nom()));
 
         // 3. Convertir le DTO en entité
         LigneOrdonnance ligne = mapper.toEntity(dto);
@@ -95,8 +103,12 @@ public class LigneOrdonnanceService {
                 .orElseThrow(() ->
                         new RuntimeException("Ligne introuvable"));
 
-        ligne.setMedicamentId(dto.getMedicamentId());
-        ligne.setMedicamentNom(dto.getMedicamentNom());
+        if (dto.getMedicamentId() != null && !dto.getMedicamentId().equals(ligne.getMedicamentId())) {
+            MedicamentDTO medicament = medicamentCatalogueService.getMedicament(dto.getMedicamentId());
+            allergieService.verifier(ligne.getOrdonnance().getPatientId(), List.of(medicament.nom()));
+            ligne.setMedicamentId(medicament.id());
+            ligne.setMedicamentNom(medicament.nom());
+        }
         ligne.setQuantite(dto.getQuantite());
         ligne.setPosologie(dto.getPosologie());
         ligne.setDuree(dto.getDuree());
@@ -104,6 +116,9 @@ public class LigneOrdonnanceService {
         LigneOrdonnance updated = ligneRepository.save(ligne);
 
         return mapper.toDTO(updated);
+    }
+    public List<MedicamentDTO> getMedicamentsDisponibles(String nom) {
+        return medicamentCatalogueService.getCatalogue(nom);
     }
 
     public void supprimer(Long id) {
