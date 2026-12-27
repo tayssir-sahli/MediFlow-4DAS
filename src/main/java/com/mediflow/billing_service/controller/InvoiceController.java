@@ -5,17 +5,20 @@ import com.mediflow.billing_service.repository.InvoiceRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import com.mediflow.billing_service.service.BillingService;
 
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/invoices")
+@RequestMapping("/billing-service/invoices")
 public class InvoiceController {
 
     private final InvoiceRepository invoiceRepository;
+    private final BillingService billingService;
 
-    public InvoiceController(InvoiceRepository invoiceRepository) {
+    public InvoiceController(InvoiceRepository invoiceRepository , BillingService billingService) {
         this.invoiceRepository = invoiceRepository;
+        this.billingService = billingService;
     }
 
     @GetMapping
@@ -31,8 +34,10 @@ public class InvoiceController {
     }
 
     @PostMapping
-    public ResponseEntity<Invoice> create(@RequestBody Invoice invoice) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(invoiceRepository.save(invoice));
+    public ResponseEntity<Invoice> create(@RequestParam Long appointmentId,
+                                          @RequestParam java.math.BigDecimal amount) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(billingService.creerFacture(appointmentId, amount));
     }
 
     @PutMapping("/{id}")
@@ -41,6 +46,10 @@ public class InvoiceController {
             invoice.setId(id);
             return ResponseEntity.ok(invoiceRepository.save(invoice));
         }).orElse(ResponseEntity.notFound().build());
+    }
+    @PostMapping("/{id}/payments")
+    public Invoice pay(@PathVariable("id") Long id, @RequestParam("method") String method) {
+        return billingService.payer(id, method);
     }
 
     @DeleteMapping("/{id}")

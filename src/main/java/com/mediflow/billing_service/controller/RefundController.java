@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/refunds")
+@RequestMapping("/billing-service/refunds")
 public class RefundController {
 
     private final RefundRepository refundRepository;
