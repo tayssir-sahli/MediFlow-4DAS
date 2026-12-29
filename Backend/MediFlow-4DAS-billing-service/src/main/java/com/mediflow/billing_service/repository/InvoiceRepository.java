@@ -9,4 +9,5 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     List<Invoice> findByPatientId(Long patientId);
 
     List<Invoice> findByDoctorId(Long doctorId);
+    boolean existsByAppointmentId(Long appointmentId);
 }

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Projet parent qui regroupe tous les microservices : "mvn package" a la racine de Backend les construit tous. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>com.mediflow</groupId>
+    <artifactId>mediflow-backend</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+    <name>MediFlow - Backend</name>
+
+    <modules>
+        <module>eureka-server</module>
+        <module>api-gateway</module>
+        <module>user-service</module>
+        <module>dossier-service</module>
+        <module>pharmacie-service</module>
+        <module>rendez-vous-service</module>
+        <module>notification-service</module>
+        <module>ordonnance</module>
+        <module>MediFlow-4DAS-billing-service</module>
+    </modules>
+</project>
