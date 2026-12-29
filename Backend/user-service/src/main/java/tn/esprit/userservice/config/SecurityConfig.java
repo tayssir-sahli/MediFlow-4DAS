@@ -28,6 +28,8 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/users/register").permitAll()
+                        // /users/me avant /users/{id} : sinon "me" est pris pour un id et la route devient publique
+                        .requestMatchers("/users/me").authenticated()
                         // Internal service-to-service calls (Feign from rendez-vous-service)
                         .requestMatchers(HttpMethod.GET, "/users/{id}").permitAll()
                         .requestMatchers(HttpMethod.GET, "/users/medecins").permitAll()

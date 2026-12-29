@@ -4,10 +4,18 @@
   "registrationAllowed": false,
   "roles": {
     "realm": [
-      { "name": "PATIENT" },
-      { "name": "MEDECIN" },
-      { "name": "PHARMACIEN" },
-      { "name": "ADMIN" }
+      {
+        "name": "PATIENT"
+      },
+      {
+        "name": "MEDECIN"
+      },
+      {
+        "name": "PHARMACIEN"
+      },
+      {
+        "name": "ADMIN"
+      }
     ]
   },
   "clients": [
@@ -26,8 +34,12 @@
       "publicClient": true,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": true,
-      "redirectUris": ["http://localhost:4200/*"],
-      "webOrigins": ["http://localhost:4200"]
+      "redirectUris": [
+        "http://localhost:4200/*"
+      ],
+      "webOrigins": [
+        "http://localhost:4200"
+      ]
     }
   ],
   "users": [
@@ -36,8 +48,31 @@
       "enabled": true,
       "serviceAccountClientId": "user-service",
       "clientRoles": {
-        "realm-management": ["manage-users", "view-users", "query-users", "view-realm"]
+        "realm-management": [
+          "manage-users",
+          "view-users",
+          "query-users",
+          "view-realm"
+        ]
       }
+    },
+    {
+      "username": "admin-mediflow",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "admin@mediflow.tn",
+      "firstName": "Admin",
+      "lastName": "MediFlow",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ADMIN"
+      ]
     }
   ]
 }
