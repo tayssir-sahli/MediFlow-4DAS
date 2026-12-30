@@ -1,0 +1,266 @@
+# MediFlow : tout le projet dans Docker
+#
+#   Tout lancer          : docker compose up -d --build
+#   Infrastructure seule : docker compose up -d kafka kafka-ui mongodb mysql postgres keycloak mailhog
+#                          (puis les microservices dans IntelliJ, comme avant)
+#   Tout arreter         : docker compose down
+#
+# Dans Docker, les services se joignent par le nom du conteneur (kafka, mongodb, eureka...).
+# Les variables d'environnement ci-dessous remplacent les "localhost" des fichiers de configuration,
+# sans changer le code.
+
+x-spring-commun: &spring-commun
+  restart: unless-stopped
+  environment: &env-commun
+    EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka/
+    EUREKA_URL: http://eureka:8761/eureka/
+    SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    EUREKA_INSTANCE_PREFERIPADDRESS: "true"
+
+services:
+  # ---------------------------------------------------------------- Infrastructure
+  kafka:
+    image: apache/kafka:3.9.0
+    container_name: mediflow-kafka
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,INTERNAL://:29092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,INTERNAL://kafka:29092
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,INTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+
+  # Interface web pour voir les topics et les messages : http://localhost:8090
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: mediflow-kafka-ui
+    ports:
+      - "8090:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: mediflow
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+    depends_on:
+      - kafka
+
+  # Dossier Medical et Notifications
+  mongodb:
+    image: mongo:7
+    container_name: mediflow-mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+
+  # Utilisateurs, Rendez-vous, Ordonnances, Pharmacie (une base chacun, creee au demarrage)
+  mysql:
+    image: mysql:8.4
+    container_name: mediflow-mysql
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # Facturation
+  postgres:
+    image: postgres:16
+    container_name: mediflow-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: billing_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # Connexion et roles : http://localhost:8180 (console : admin / admin)
+  # Le realm "mediflow" (roles, clients user-service et mediflow-frontend) est importe au demarrage.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: mediflow-keycloak
+    command: ["start-dev", "--import-realm"]
+    ports:
+      - "8180:8180"
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HTTP_PORT: 8180
+      # Les jetons portent toujours l'adresse vue depuis le PC (localhost:8180),
+      # meme quand un service les demande de l'interieur de Docker (keycloak:8180).
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+    volumes:
+      - ./docker/keycloak:/opt/keycloak/data/import:ro
+
+  # Serveur d'emails de test : http://localhost:8025
+  mailhog:
+    image: mailhog/mailhog
+    container_name: mediflow-mailhog
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  # ---------------------------------------------------------------- Socle Spring Cloud
+  eureka:
+    build: ./Backend/eureka-server
+    container_name: mediflow-eureka
+    restart: unless-stopped
+    ports:
+      - "8761:8761"
+
+  api-gateway:
+    <<: *spring-commun
+    build: ./Backend/api-gateway
+    container_name: mediflow-gateway
+    ports:
+      - "9090:9090"
+    depends_on:
+      - eureka
+
+  # ---------------------------------------------------------------- Microservices
+  user-service:
+    <<: *spring-commun
+    build: ./Backend/user-service
+    container_name: mediflow-user-service
+    ports:
+      - "8081:8081"
+    environment:
+      <<: *env-commun
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/user_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      KEYCLOAK_SERVER_URL: http://keycloak:8180
+      KEYCLOAK_CLIENT_SECRET: epzEM1FceYPbzOxuWUvotaWNA4LBntwo
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8180/realms/mediflow/protocol/openid-connect/certs
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka:
+        condition: service_started
+      keycloak:
+        condition: service_started
+
+  billing-service:
+    <<: *spring-commun
+    build: ./Backend/MediFlow-4DAS-billing-service
+    container_name: mediflow-billing-service
+    ports:
+      - "8082:8082"
+    environment:
+      <<: *env-commun
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/billing_db
+      DB_PASSWORD: postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka:
+        condition: service_started
+      kafka:
+        condition: service_started
+
+  dossier-service:
+    <<: *spring-commun
+    build: ./Backend/dossier-service
+    container_name: mediflow-dossier-service
+    ports:
+      - "8083:8083"
+    environment:
+      <<: *env-commun
+      SPRING_DATA_MONGODB_URI: mongodb://mongodb:27017/dossier_db
+    depends_on:
+      - mongodb
+      - eureka
+      - kafka
+
+  pharmacie-service:
+    <<: *spring-commun
+    build: ./Backend/pharmacie-service
+    container_name: mediflow-pharmacie-service
+    ports:
+      - "8085:8085"
+    environment:
+      <<: *env-commun
+      DB_URL: jdbc:mysql://mysql:3306/pharmacie_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka:
+        condition: service_started
+      kafka:
+        condition: service_started
+
+  rendez-vous-service:
+    <<: *spring-commun
+    build: ./Backend/rendez-vous-service
+    container_name: mediflow-rendez-vous-service
+    ports:
+      - "8086:8086"
+    environment:
+      <<: *env-commun
+      DB_URL: jdbc:mysql://mysql:3306/rendezvous_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka:
+        condition: service_started
+      kafka:
+        condition: service_started
+
+  notification-service:
+    <<: *spring-commun
+    build: ./Backend/notification-service
+    container_name: mediflow-notification-service
+    ports:
+      - "8087:8087"
+    environment:
+      <<: *env-commun
+      SPRING_DATA_MONGODB_URI: mongodb://mongodb:27017/notification_db
+      SPRING_MAIL_HOST: mailhog
+      MEDIFLOW_MAIL_ENABLED: "true"
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8180/realms/mediflow/protocol/openid-connect/certs
+    depends_on:
+      - mongodb
+      - eureka
+      - kafka
+      - mailhog
+
+  ordonnance-service:
+    <<: *spring-commun
+    build: ./Backend/ordonnance
+    container_name: mediflow-ordonnance-service
+    ports:
+      - "8092:8092"
+    environment:
+      <<: *env-commun
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/mediflow_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka:
+        condition: service_started
+      kafka:
+        condition: service_started
+
+volumes:
+  mongo-data:
+  mysql-data:
+  postgres-data:
